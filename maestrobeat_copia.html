@@ -1,0 +1,2532 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maestro Beat</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:10px;background:#101827;color:white;font:16px Arial;text-align:center}
+h1{font-size:23px}
+.panel{max-width:850px;margin:10px auto;padding:12px;background:#23334a;border-radius:12px}
+button{border:0;border-radius:8px;padding:11px;background:#287fbb;color:white;font-size:15px;margin:3px}
+.green{background:#21864d}
+.red{background:#ac4249}
+.orange{background:#a87322}
+.purple{background:#8060b7}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#stage{width:100%;max-width:600px;background:#172439;border-radius:8px}
+#roll{width:100%;background:#122036;border-radius:6px}
+#modal{display:none;position:fixed;inset:0;background:#000d;z-index:10;overflow:auto;padding:15px}
+#settings{max-width:520px;margin:auto;background:#293d57;padding:18px;border-radius:12px;text-align:left}
+#settings h2{text-align:center}
+#settings button{display:block;width:100%;margin:7px 0}
+label{display:block;margin:13px 0 5px}
+select,input[type=number],input[type=file]{width:100%;padding:10px;font-size:16px}
+input[type=range]{width:100%}
+.small{color:#c4d2e3;font-size:13px}
+#message{color:#ffe49a;font-size:13px;margin:10px}
+#sheet{background:white;max-height:55vh;overflow:auto;margin-top:8px}
+#pdfcanvas{display:block;width:100%;height:auto}
+.hidden{display:none!important}
+#progress{height:9px;background:#53647b;border-radius:10px;overflow:hidden}
+#fill{height:100%;width:0;background:#facc15}
+#countdown{font-size:34px;font-weight:bold;color:#facc15;min-height:40px}
+#analysis{background:#15263a;padding:10px;border-radius:8px;text-align:left;line-height:1.6}
+#reader,#tuner,#editor{display:none;position:fixed;inset:0;z-index:30;background:#101827;overflow:auto}
+#reader.active,#tuner.active,#editor.active{display:block}
+#readerbar,#editorbar{display:flex;flex-wrap:wrap;gap:4px;padding:7px;background:#172439}
+#readerbar button,#editorbar button{font-size:13px;padding:9px}
+#readerpages{padding:10px;overflow:auto}
+.paper{position:relative;background:white;margin:0 auto 12px;width:fit-content;max-width:100%}
+.paper canvas{display:block;max-width:100%}
+.paper .ink{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+#reader.edit .paper .ink{touch-action:none}
+#readerhint{font-size:12px;padding:5px}
+#tuner .panel,#editor .panel{max-width:750px}
+#tunernote{font-size:70px;font-weight:bold;color:#facc15}
+#tunerhz{font-size:23px}
+#tunercents{font-size:20px;margin:12px}
+#tunerDial{width:100%;max-width:480px}
+#tunerbar{height:27px;border-radius:20px;background:linear-gradient(90deg,#d34a40,#e9ad45 35%,#28b66c 45%,#28b66c 55%,#e9ad45 65%,#d34a40);position:relative;margin:25px 5px}
+#tunerneedle{position:absolute;top:-7px;left:50%;height:41px;width:5px;background:white;border:1px solid #111;transform:translateX(-50%)}
+#score{background:white;width:100%;max-width:850px;touch-action:manipulation;border-radius:5px}
+#keyboard{display:flex;overflow-x:auto;justify-content:flex-start;padding:12px 3px;background:#162337}
+.key{flex:0 0 38px;height:115px;background:white;color:black;border:1px solid #333;border-radius:0 0 5px 5px;position:relative;padding:0;font-size:12px}
+.key.black{background:#151515;color:white;height:75px;flex-basis:26px;margin-left:-13px;margin-right:-13px;z-index:2}
+.toolrow{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+.toolrow button{font-size:13px}
+.toolrow button.selected{background:#d38a22}
+#editor select{width:auto;max-width:100%}
+#editor input[type=number]{width:80px}
+#editorstatus{color:#ffe49a;font-size:13px}
+</style>
+</head>
+<body>
+  <h1>🎼 Maestro Beat</h1>
+
+<div class="panel" id="pdfsection">
+  <strong>📄 Partitura PDF</strong>
+  <p id="pdfname" class="small">
+    Carga un PDF desde Opciones
+  </p>
+  <div id="sheet" class="hidden">
+    <canvas id="pdfcanvas"></canvas>
+  </div>
+  <button id="openreader" class="hidden"
+    onclick="abrirLector()">
+    ⛶ Pantalla completa · editar
+  </button>
+  <div id="pages" class="hidden">
+    <button onclick="paginaAnterior()">◀</button>
+    <span id="pageinfo">1 / 1</span>
+    <button onclick="paginaSiguiente()">▶</button>
+  </div>
+</div>
+
+<div id="reader">
+  <div id="readerbar">
+    <button onclick="cerrarLector()">✕ Salir</button>
+    <button onclick="ajustarLector()">⤢ Ajustar</button>
+    <button onclick="modoEditar('none')">👆 Mover</button>
+    <button onclick="modoEditar('pen')">✎ Dibujar</button>
+    <button onclick="modoEditar('strike')">╳ Tachar</button>
+    <button onclick="modoEditar('text')">T Texto</button>
+    <button onclick="deshacerAnotacion()">↶ Deshacer</button>
+    <button class="green" onclick="guardarAnotado()">
+      💾 Guardar PDF
+    </button>
+  </div>
+  <div id="readerhint">
+    Desliza para ver todas las páginas.
+  </div>
+  <div id="readerpages"></div>
+</div>
+
+<div class="panel" id="directorsection">
+  <canvas id="stage" width="600" height="320"></canvas>
+</div>
+
+<div class="panel">
+  <strong id="status">Preparado</strong>
+  <div id="countdown"></div>
+  <h2 id="bpmout">110 BPM</h2>
+  <div id="counter">Compás 1 · Tiempo 1</div>
+  <div id="progress">
+    <div id="fill"></div>
+  </div>
+  <canvas id="roll" width="600" height="65"></canvas>
+
+  <div class="controls">
+    <button class="green" onclick="iniciar()">
+      ▶ Iniciar
+    </button>
+    <button class="red" onclick="parar()">
+      ■ Parar
+    </button>
+    <button onclick="reiniciar()">
+      ↺ Reiniciar
+    </button>
+    <button onclick="abrirOpciones()">
+      ⚙ Opciones
+    </button>
+    <button class="purple" onclick="abrirAfinador()">
+      🎵 Afinador
+    </button>
+    <button class="orange" onclick="abrirEditor()">
+      ✍️ Escribir música
+    </button>
+  </div>
+  <p id="message">Aplicación preparada.</p>
+</div>
+
+<div id="modal">
+  <div id="settings">
+    <h2>⚙ Opciones</h2>
+
+    <label>Visualización</label>
+    <select id="mode" onchange="cambiarVista()">
+      <option value="both">
+        Partitura y director
+      </option>
+      <option value="pdf">
+        Solo partitura
+      </option>
+      <option value="director">
+        Solo director
+      </option>
+    </select>
+
+    <label>Partitura PDF</label>
+    <input id="pdfinput" type="file"
+      accept=".pdf,application/pdf"
+      onchange="cargarPDF(this)">
+
+    <button class="orange" onclick="analizarPDF()">
+      🔍 Analizar partitura
+    </button>
+    <div id="analysis">Análisis pendiente.</div>
+
+    <label>
+      Tempo: <span id="bpmtext">110</span> BPM
+    </label>
+    <input id="bpm" type="range"
+      min="40" max="220" value="110"
+      oninput="actualizarTempo()">
+<!-- METRONOMO AVANZADO 6.4 -->
+<div class="panel" id="rhythmPanel">
+  <h3>🥁 Ritmo y swing</h3>
+
+  <label>Estilo rítmico</label>
+  <select id="rhythmStyle">
+    <option value="straight">
+      Recto / clásico
+    </option>
+    <option value="swing">
+      Swing / jazz
+    </option>
+  </select>
+
+  <label>
+    Cantidad de swing:
+    <span id="swingValue">66</span> %
+  </label>
+
+  <input
+    id="swingAmount"
+    type="range"
+    min="50"
+    max="75"
+    value="66"
+    oninput="
+      document.getElementById('swingValue')
+      .textContent=this.value
+    "
+  >
+
+  <label>Subdivisión</label>
+  <select id="rhythmSubdivision">
+    <option value="1">Negras</option>
+    <option value="2">Corcheas</option>
+    <option value="3">Tresillos</option>
+    <option value="4">Semicorcheas</option>
+  </select>
+
+  <label>
+    <input
+      id="rhythmAccent"
+      type="checkbox"
+      checked
+    >
+    Acentuar el primer tiempo
+  </label>
+</div>
+    <label>Compás</label>
+    <select id="meter" onchange="reiniciar()">
+      <option value="2">2/4</option>
+      <option value="3">3/4</option>
+      <option value="4" selected>4/4</option>
+      <option value="6">6/8</option>
+    </select>
+
+    <label>Número de compases</label>
+    <input id="bars" type="number"
+      min="1" max="999" value="20">
+
+    <label>
+      <input id="countin" type="checkbox" checked>
+      Cuenta de entrada
+    </label>
+
+    <label>Volumen</label>
+    <input id="volume" type="range"
+      min="0" max="100" value="60">
+
+    <label>
+      <input id="sound" type="checkbox" checked>
+      Sonido del metrónomo
+    </label>
+
+    <button onclick="probarSonido()">
+      🔊 Probar sonido
+    </button>
+    <button class="green" onclick="cerrarOpciones()">
+      ✓ Cerrar
+    </button>
+  </div>
+</div>
+<div id="tuner">
+  <h2>🎵 Afinador cromático universal</h2>
+  <div class="panel">
+    <button onclick="cerrarAfinador()">
+      ✕ Volver
+    </button>
+
+    <div class="toolrow">
+      <button id="needlebtn"
+        onclick="vistaAfinador('needle')">
+        Aguja clásica
+      </button>
+      <button id="barbtn"
+        onclick="vistaAfinador('bar')">
+        Barra de colores
+      </button>
+    </div>
+
+    <div id="tunernote">—</div>
+    <div id="tunerhz">Esperando sonido</div>
+    <div id="tunercents">— cents</div>
+
+    <canvas id="tunerDial"
+      width="480" height="230"></canvas>
+
+    <div id="barview" class="hidden">
+      <div id="tunerbar">
+        <div id="tunerneedle"></div>
+      </div>
+      <p>−50 Grave · 0 Afinado · +50 Agudo</p>
+    </div>
+
+    <label>
+      Referencia La4:
+      <span id="reftext">440</span> Hz
+    </label>
+    <input id="reference" type="range"
+      min="430" max="450" value="440"
+      oninput="el('reftext').textContent=this.value">
+
+    <label>Transposición</label>
+    <select id="transpose">
+      <option value="0">Concierto (Do)</option>
+      <option value="2">Instrumento en Si♭</option>
+      <option value="9">Instrumento en Mi♭</option>
+      <option value="7">Instrumento en Fa</option>
+    </select>
+
+    <p id="tunerstatus" class="small">
+      Micrófono desactivado.
+    </p>
+
+    <button class="green"
+      onclick="activarMicrofono()">
+      🎤 Activar micrófono
+    </button>
+    <button class="red"
+      onclick="detenerMicrofono()">
+      ■ Desactivar
+    </button>
+  </div>
+</div>
+
+<div id="editor">
+  <div id="editorbar">
+    <button onclick="cerrarEditor()">
+      ✕ Volver
+    </button>
+    <button onclick="nuevaPartitura()">
+      📄 Nueva
+    </button>
+    <button onclick="deshacerNota()">
+      ↶ Deshacer
+    </button>
+    <button onclick="borrarNota()">
+      ⌫ Borrar última
+    </button>
+    <button class="green"
+      onclick="reproducirPartitura()">
+      ▶ Escuchar
+    </button>
+    <button class="red"
+      onclick="detenerPartitura()">
+      ■ Detener
+    </button>
+    <button onclick="guardarProyecto()">
+      💾 Guardar proyecto
+    </button>
+    <button onclick="cargarProyecto()">
+      📂 Abrir proyecto
+    </button>
+    <button class="orange"
+      onclick="exportarPartitura()">
+      📄 Exportar PDF
+    </button>
+  </div>
+
+  <h2>✍️ Editor de partituras</h2>
+
+  <div class="panel">
+    <label>Título de la composición</label>
+    <input id="scoretitle"
+      value="Mi composición"
+      style="width:100%;padding:10px;font-size:16px">
+
+    <div class="toolrow">
+      <label>
+        Clave
+        <select id="scoreclef"
+          onchange="dibujarPartitura()">
+          <option value="treble">Sol</option>
+          <option value="bass">Fa</option>
+        </select>
+      </label>
+
+      <label>
+        Compás
+        <select id="scoremeter"
+          onchange="dibujarPartitura()">
+          <option value="4/4">4/4</option>
+          <option value="3/4">3/4</option>
+          <option value="2/4">2/4</option>
+          <option value="6/8">6/8</option>
+        </select>
+      </label>
+
+      <label>
+        Duración
+        <select id="scoreduration">
+          <option value="4">Redonda</option>
+          <option value="2">Blanca</option>
+          <option value="1" selected>Negra</option>
+          <option value="0.5">Corchea</option>
+          <option value="0.25">Semicorchea</option>
+        </select>
+      </label>
+
+      <label>
+        Alteración
+        <select id="scoreaccidental">
+          <option value="0">Natural</option>
+          <option value="1">♯ Sostenido</option>
+          <option value="-1">♭ Bemol</option>
+        </select>
+      </label>
+    </div>
+
+    <p class="small">
+      Toca el pentagrama para colocar notas
+      o utiliza el teclado inferior.
+    </p>
+
+    <canvas id="score"
+      width="850" height="520"></canvas>
+
+    <div class="toolrow">
+      <button onclick="insertarSilencio()">
+        𝄽 Silencio
+      </button>
+      <button onclick="agregarCompas()">
+        ＋ Compás
+      </button>
+      <button onclick="agregarPentagrama()">
+        ＋ Pentagrama
+      </button>
+    </div>
+
+    <p id="editorstatus">
+      Partitura en blanco. Lista para escribir.
+    </p>
+<!-- MODO ESTUDIO 6.2 -->
+<div class="panel" id="studyPanel">
+  <h3>🎼 Modo Estudio</h3>
+
+  <div class="toolrow">
+    <button class="green" onclick="estudioIniciar()">
+      ▶ Reproducir
+    </button>
+
+    <button class="orange" onclick="estudioPausar()">
+      ⏸ Pausa
+    </button>
+
+    <button class="red" onclick="estudioDetener()">
+      ■ Detener
+    </button>
+  </div>
+
+  <label>Velocidad de reproducción</label>
+
+  <select id="studySpeed">
+    <option value="0.5">50 % · Muy lento</option>
+    <option value="0.75">75 % · Lento</option>
+    <option value="1" selected>100 % · Normal</option>
+    <option value="1.25">125 % · Rápido</option>
+  </select>
+
+  <p id="studyPosition">
+    Preparado para reproducir
+  </p>
+
+  <div id="studyProgress"
+    style="height:12px;background:#46566c;
+    border-radius:10px;overflow:hidden">
+
+    <div id="studyFill"
+      style="height:100%;width:0%;
+      background:#facc15">
+    </div>
+
+  </div>
+
+  <p class="small">
+    La nota que esté sonando se marcará
+    en amarillo sobre el pentagrama.
+  </p>
+</div>
+    <h3>🎹 Teclado musical</h3>
+    <div id="keyboard"></div>
+
+    <p class="small">
+      Pulsa una tecla para escucharla
+      y escribir la nota automáticamente.
+    </p>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+'use strict';
+  // FUNCIONES GENERALES
+function el(id){
+  return document.getElementById(id);
+}
+function mensaje(t){
+  el('message').textContent=t;
+}
+function abrirOpciones(){
+  el('modal').style.display='block';
+}
+function cerrarOpciones(){
+  el('modal').style.display='none';
+}
+function cambiarVista(){
+  var m=el('mode').value;
+  el('pdfsection').classList.toggle(
+    'hidden',m==='director'
+  );
+  el('directorsection').classList.toggle(
+    'hidden',m==='pdf'
+  );
+  if(m==='pdf'&&pdf){
+    cerrarOpciones();
+    abrirLector();
+  }
+}
+function actualizarTempo(){
+  el('bpmtext').textContent=el('bpm').value;
+  el('bpmout').textContent=
+    el('bpm').value+' BPM';
+}
+
+// DIRECTOR Y METRONOMO
+var playing=false;
+var elapsed=0;
+var startAt=0;
+var lastBeat=-1;
+var countRemaining=0;
+var countStart=0;
+var countLast=-1;
+var audio=null;
+
+var ctx=el('stage').getContext('2d');
+var rc=el('roll').getContext('2d');
+
+function bpm(){
+  return +el('bpm').value;
+}
+function beats(){
+  return +el('meter').value===6?
+    2:+el('meter').value;
+}
+function beatLength(){
+  return 60/bpm();
+}
+function now(){
+  return playing?
+    elapsed+(performance.now()-startAt)/1000:
+    elapsed;
+}
+function pos(){
+  var b=now()/beatLength();
+  var n=beats();
+  return {
+    bar:Math.floor(b/n)+1,
+    beat:Math.floor(b)%n+1,
+    fraction:(b%n)/n
+  };
+}
+function audioReady(){
+  var AC=window.AudioContext||
+    window.webkitAudioContext;
+  if(!AC)return null;
+  if(!audio)audio=new AC();
+  if(audio.state==='suspended'){
+    audio.resume();
+  }
+  return audio;
+}
+function clickSound(accent){
+  if(!el('sound').checked)return;
+  try{
+    var a=audioReady();
+    if(!a)return;
+
+    var o=a.createOscillator();
+    var g=a.createGain();
+    var t=a.currentTime;
+    var v=+el('volume').value/100;
+
+    o.frequency.value=accent?1200:800;
+
+    g.gain.setValueAtTime(.0001,t);
+    g.gain.exponentialRampToValueAtTime(
+      Math.max(.001,v*.15),t+.005
+    );
+    g.gain.exponentialRampToValueAtTime(
+      .0001,t+.08
+    );
+
+    o.connect(g);
+    g.connect(a.destination);
+    o.start(t);
+    o.stop(t+.09);
+  }catch(e){
+    mensaje(e.message);
+  }
+}
+function probarSonido(){
+  audioReady();
+  clickSound(true);
+}
+function iniciar(){
+  if(playing||countRemaining)return;
+
+  audioReady();
+  lastBeat=-1;
+
+  if(el('countin').checked&&elapsed===0){
+    countRemaining=4;
+    countStart=performance.now();
+    countLast=-1;
+    mensaje('Cuenta de entrada');
+  }else{
+    playing=true;
+    startAt=performance.now();
+    mensaje('Director en marcha');
+  }
+}
+function parar(){
+  if(countRemaining){
+    countRemaining=0;
+    el('countdown').textContent='';
+    return;
+  }
+  if(!playing)return;
+
+  elapsed=now();
+  playing=false;
+  mensaje('Director detenido');
+}
+function reiniciar(){
+  playing=false;
+  elapsed=0;
+  lastBeat=-1;
+  countRemaining=0;
+  countLast=-1;
+
+  el('countdown').textContent='';
+  mensaje('Reiniciado');
+  draw();
+}
+function drawHand(p){
+  var w=600;
+  var h=320;
+
+  var bg=ctx.createLinearGradient(
+    0,0,w,h
+  );
+  bg.addColorStop(0,'#304662');
+  bg.addColorStop(1,'#0d1625');
+
+  ctx.fillStyle=bg;
+  ctx.fillRect(0,0,w,h);
+
+  var n=beats();
+  var pts=n===2?
+    [[300,245],[300,65]]:
+    n===3?
+    [[300,245],[455,145],[300,65]]:
+    [
+      [300,245],
+      [145,145],
+      [455,145],
+      [300,65]
+    ];
+
+  var phase=p.fraction*n;
+  var i=Math.floor(phase)%n;
+  var f=phase-Math.floor(phase);
+
+  f=f*f*(3-2*f);
+
+  var a=pts[i];
+  var b=pts[(i+1)%n];
+
+  var x=a[0]+(b[0]-a[0])*f;
+  var y=a[1]+(b[1]-a[1])*f;
+
+  ctx.strokeStyle='#61758b';
+  ctx.lineWidth=2;
+  ctx.setLineDash([6,8]);
+  ctx.beginPath();
+
+  pts.forEach(function(v,j){
+    if(j){
+      ctx.lineTo(v[0],v[1]);
+    }else{
+      ctx.moveTo(v[0],v[1]);
+    }
+  });
+
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Brazo del director
+  ctx.lineCap='round';
+  ctx.strokeStyle='#111923';
+  ctx.lineWidth=70;
+  ctx.beginPath();
+  ctx.moveTo(300,365);
+  ctx.quadraticCurveTo(
+    320,270,300,220
+  );
+  ctx.stroke();
+
+  ctx.strokeStyle='#364960';
+  ctx.lineWidth=53;
+  ctx.stroke();
+
+  // Mano
+  ctx.fillStyle='#dba581';
+  ctx.beginPath();
+  ctx.ellipse(
+    300,215,23,29,
+    0,0,Math.PI*2
+  );
+  ctx.fill();
+
+  // Batuta
+  ctx.strokeStyle='white';
+  ctx.lineWidth=5;
+  ctx.beginPath();
+  ctx.moveTo(300,215);
+  ctx.lineTo(x,y);
+  ctx.stroke();
+
+  ctx.fillStyle='#ffdf81';
+  ctx.beginPath();
+  ctx.arc(x,y,5,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle='white';
+  ctx.font='17px Arial';
+  ctx.fillText(
+    'Compás '+p.bar+
+    ' · Tiempo '+p.beat,
+    18,30
+  );
+}
+function draw(){
+  var p=pos();
+
+  drawHand(p);
+
+  rc.fillStyle='#122036';
+  rc.fillRect(0,0,600,65);
+
+  for(var i=0;i<beats();i++){
+    rc.fillStyle=
+      i===p.beat-1?
+      '#facc15':'#61758b';
+
+    rc.beginPath();
+    rc.arc(
+      (i+.5)*600/beats(),
+      32,12,0,Math.PI*2
+    );
+    rc.fill();
+  }
+
+  el('counter').textContent=
+    'Compás '+p.bar+
+    ' · Tiempo '+p.beat;
+
+  el('fill').style.width=
+    p.fraction*100+'%';
+}
+function loop(){
+  var t=performance.now();
+
+  if(countRemaining){
+    var b=Math.floor(
+      (t-countStart)/1000/
+      beatLength()
+    );
+
+    if(b!==countLast&&b<4){
+      countLast=b;
+      clickSound(true);
+      el('countdown').textContent=
+        String(4-b);
+    }
+
+    if(b>=4){
+      countRemaining=0;
+      el('countdown').textContent='';
+      playing=true;
+      elapsed=0;
+      startAt=t;
+      lastBeat=-1;
+    }
+  }
+
+  if(playing){
+    var p=pos();
+    var index=Math.floor(
+      now()/beatLength()
+    );
+
+    if(index!==lastBeat){
+      lastBeat=index;
+      clickSound(p.beat===1);
+    }
+
+    if(p.bar>+el('bars').value){
+      parar();
+      mensaje('Partitura terminada');
+    }
+  }
+
+  draw();
+  requestAnimationFrame(loop);
+}
+  // LECTOR DE PARTITURAS PDF
+
+var pdf=null;
+var pdfPage=1;
+var pdfData=null;
+var readerScale=1.3;
+var readerMode='none';
+var annotations={};
+var readerCanvases=[];
+
+if(window.pdfjsLib){
+  pdfjsLib.GlobalWorkerOptions.workerSrc=
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
+async function cargarPDF(input){
+  var file=input.files[0];
+  if(!file)return;
+
+  if(!window.pdfjsLib){
+    mensaje('No se pudo cargar el lector PDF. Comprueba Internet.');
+    return;
+  }
+
+  try{
+    mensaje('Cargando partitura...');
+
+    pdfData=new Uint8Array(
+      await file.arrayBuffer()
+    );
+
+    pdf=await pdfjsLib.getDocument({
+      data:pdfData.slice()
+    }).promise;
+
+    pdfPage=1;
+    annotations={};
+
+    el('pdfname').textContent=file.name;
+    el('sheet').classList.remove('hidden');
+    el('pages').classList.remove('hidden');
+    el('openreader').classList.remove('hidden');
+
+    await mostrarPagina();
+    mensaje('PDF cargado: '+pdf.numPages+' páginas');
+
+  }catch(e){
+    mensaje('Error al abrir PDF: '+e.message);
+  }
+}
+
+async function mostrarPagina(){
+  if(!pdf)return;
+
+  var page=await pdf.getPage(pdfPage);
+  var canvas=el('pdfcanvas');
+  var context=canvas.getContext('2d');
+
+  var viewport=page.getViewport({
+    scale:1.4
+  });
+
+  canvas.width=viewport.width;
+  canvas.height=viewport.height;
+
+  await page.render({
+    canvasContext:context,
+    viewport:viewport
+  }).promise;
+
+  el('pageinfo').textContent=
+    pdfPage+' / '+pdf.numPages;
+}
+
+async function paginaAnterior(){
+  if(!pdf||pdfPage<=1)return;
+  pdfPage--;
+  await mostrarPagina();
+}
+
+async function paginaSiguiente(){
+  if(!pdf||pdfPage>=pdf.numPages)return;
+  pdfPage++;
+  await mostrarPagina();
+}
+
+async function analizarPDF(){
+  if(!pdf){
+    el('analysis').textContent=
+      'Primero debes cargar una partitura PDF.';
+    return;
+  }
+
+  el('analysis').textContent=
+    'Analizando texto del documento...';
+
+  try{
+    var texto='';
+
+    for(var i=1;i<=Math.min(pdf.numPages,8);i++){
+      var page=await pdf.getPage(i);
+      var content=await page.getTextContent();
+
+      texto+=' '+content.items.map(function(item){
+        return item.str;
+      }).join(' ');
+    }
+
+    var tempo=texto.match(
+      /(?:tempo|bpm|♩)\s*[:=]?\s*(\d{2,3})/i
+    );
+
+    var compas=texto.match(
+      /\b(2|3|4|6)\/(4|8)\b/
+    );
+
+    var resultado=
+      'Páginas: '+pdf.numPages+'\n';
+
+    if(tempo){
+      resultado+='Tempo detectado: '+
+        tempo[1]+' BPM\n';
+
+      var valor=Number(tempo[1]);
+
+      if(valor>=40&&valor<=220){
+        el('bpm').value=valor;
+        actualizarTempo();
+      }
+    }else{
+      resultado+='Tempo: no detectado\n';
+    }
+
+    if(compas){
+      resultado+='Compás detectado: '+
+        compas[0]+'\n';
+
+      if(compas[1]==='2'||
+         compas[1]==='3'||
+         compas[1]==='4'||
+         compas[1]==='6'){
+        el('meter').value=compas[1];
+      }
+    }else{
+      resultado+='Compás: no detectado\n';
+    }
+
+    resultado+=
+      'Nota: el análisis reconoce texto, '+
+      'no interpreta automáticamente las notas musicales.';
+
+    el('analysis').textContent=resultado;
+    el('analysis').style.whiteSpace='pre-line';
+
+  }catch(e){
+    el('analysis').textContent=
+      'No se pudo analizar: '+e.message;
+  }
+}
+
+// LECTOR A PANTALLA COMPLETA
+
+async function abrirLector(){
+  if(!pdf){
+    mensaje('Primero carga un PDF.');
+    return;
+  }
+
+  el('reader').classList.add('active');
+  await construirLector();
+}
+
+function cerrarLector(){
+  el('reader').classList.remove('active');
+}
+
+async function ajustarLector(){
+  readerScale=readerScale===1.3?1.8:1.3;
+  await construirLector();
+}
+
+function modoEditar(modo){
+  readerMode=modo;
+
+  el('reader').classList.toggle(
+    'edit',modo!=='none'
+  );
+
+  el('readerhint').textContent=
+    modo==='none'?
+    'Modo lectura: desliza para moverte.':
+    modo==='pen'?
+    'Dibuja con el dedo sobre la partitura.':
+    modo==='strike'?
+    'Desliza el dedo para tachar.':
+    'Toca la página para insertar texto.';
+}
+
+async function construirLector(){
+  if(!pdf)return;
+
+  var cont=el('readerpages');
+  cont.innerHTML='';
+  readerCanvases=[];
+
+  for(var n=1;n<=pdf.numPages;n++){
+    var page=await pdf.getPage(n);
+    var viewport=page.getViewport({
+      scale:readerScale
+    });
+
+    var paper=document.createElement('div');
+    paper.className='paper';
+
+    var canvas=document.createElement('canvas');
+    canvas.width=viewport.width;
+    canvas.height=viewport.height;
+
+    paper.appendChild(canvas);
+
+    var ink=document.createElement('canvas');
+    ink.className='ink';
+    ink.width=viewport.width;
+    ink.height=viewport.height;
+
+    paper.appendChild(ink);
+    cont.appendChild(paper);
+
+    await page.render({
+      canvasContext:canvas.getContext('2d'),
+      viewport:viewport
+    }).promise;
+
+    readerCanvases.push({
+      page:n,
+      base:canvas,
+      ink:ink
+    });
+
+    prepararAnotaciones(ink,n);
+    redibujarAnotaciones(n);
+  }
+}
+
+// ANOTACIONES
+
+function prepararAnotaciones(canvas,num){
+  var drawing=false;
+  var inicio=null;
+  var puntos=[];
+
+  function coordenadas(e){
+    var r=canvas.getBoundingClientRect();
+
+    return {
+      x:(e.clientX-r.left)/r.width,
+      y:(e.clientY-r.top)/r.height
+    };
+  }
+
+  canvas.addEventListener('pointerdown',function(e){
+    if(readerMode==='none')return;
+
+    e.preventDefault();
+
+    var p=coordenadas(e);
+
+    if(readerMode==='text'){
+      var texto=prompt('Texto para la partitura:');
+
+      if(texto){
+        if(!annotations[num]){
+          annotations[num]=[];
+        }
+
+        annotations[num].push({
+          type:'text',
+          x:p.x,
+          y:p.y,
+          text:texto
+        });
+
+        redibujarAnotaciones(num);
+      }
+
+      return;
+    }
+
+    drawing=true;
+    inicio=p;
+    puntos=[p];
+
+    canvas.setPointerCapture(e.pointerId);
+  });
+
+  canvas.addEventListener('pointermove',function(e){
+    if(!drawing)return;
+
+    puntos.push(coordenadas(e));
+    redibujarAnotaciones(num);
+
+    dibujarAnotacion(
+      canvas.getContext('2d'),
+      {
+        type:readerMode,
+        points:puntos,
+        start:inicio
+      },
+      canvas
+    );
+  });
+
+  canvas.addEventListener('pointerup',function(){
+    if(!drawing)return;
+
+    drawing=false;
+
+    if(!annotations[num]){
+      annotations[num]=[];
+    }
+
+    annotations[num].push({
+      type:readerMode,
+      points:puntos.slice(),
+      start:inicio
+    });
+
+    redibujarAnotaciones(num);
+  });
+}
+
+function dibujarAnotacion(ctx,a,canvas){
+  ctx.lineWidth=3;
+  ctx.lineCap='round';
+  ctx.lineJoin='round';
+  ctx.strokeStyle='#e12828';
+  ctx.fillStyle='#e12828';
+
+  if(a.type==='text'){
+    ctx.font='20px Arial';
+    ctx.fillText(
+      a.text,
+      a.x*canvas.width,
+      a.y*canvas.height
+    );
+    return;
+  }
+
+  if(!a.points||!a.points.length)return;
+
+  ctx.beginPath();
+
+  a.points.forEach(function(p,i){
+    var x=p.x*canvas.width;
+    var y=p.y*canvas.height;
+
+    if(i===0){
+      ctx.moveTo(x,y);
+    }else{
+      ctx.lineTo(x,y);
+    }
+  });
+
+  ctx.stroke();
+}
+
+function redibujarAnotaciones(num){
+  var item=readerCanvases.find(function(c){
+    return c.page===num;
+  });
+
+  if(!item)return;
+
+  var canvas=item.ink;
+  var ctx=canvas.getContext('2d');
+
+  ctx.clearRect(
+    0,0,canvas.width,canvas.height
+  );
+
+  (annotations[num]||[]).forEach(function(a){
+    dibujarAnotacion(ctx,a,canvas);
+  });
+}
+
+function deshacerAnotacion(){
+  for(var n=pdf.numPages;n>=1;n--){
+    if(annotations[n]&&annotations[n].length){
+      annotations[n].pop();
+      redibujarAnotaciones(n);
+      break;
+    }
+  }
+}
+
+async function guardarAnotado(){
+  if(!pdf)return;
+
+  try{
+    var {jsPDF}=window.jspdf||{};
+
+    if(!jsPDF){
+      alert(
+        'Para guardar el PDF anotado hace falta '+
+        'la biblioteca de exportación. '+
+        'La añadiremos en el último fragmento.'
+      );
+      return;
+    }
+
+    var doc=new jsPDF({
+      orientation:'portrait',
+      unit:'pt',
+      format:'a4'
+    });
+
+    for(var i=0;i<readerCanvases.length;i++){
+      var item=readerCanvases[i];
+
+      if(i>0)doc.addPage();
+
+      var combinado=document.createElement('canvas');
+      combinado.width=item.base.width;
+      combinado.height=item.base.height;
+
+      var c=combinado.getContext('2d');
+      c.drawImage(item.base,0,0);
+      c.drawImage(item.ink,0,0);
+
+      var img=combinado.toDataURL(
+        'image/jpeg',.9
+      );
+
+      var w=595;
+      var h=w*combinado.height/combinado.width;
+
+      if(h>842){
+        h=842;
+        w=h*combinado.width/combinado.height;
+      }
+
+      doc.addImage(img,'JPEG',0,0,w,h);
+    }
+
+    doc.save('partitura_anotada.pdf');
+
+  }catch(e){
+    alert('Error al guardar: '+e.message);
+  }
+      }
+  // AFINADOR CROMÁTICO
+
+var micStream=null;
+var micSource=null;
+var micAnalyser=null;
+var micBuffer=null;
+var micRunning=false;
+var micFrame=0;
+var tunerView='needle';
+var lastCents=0;
+
+var noteNames=[
+  'Do','Do♯','Re','Re♯',
+  'Mi','Fa','Fa♯','Sol',
+  'Sol♯','La','La♯','Si'
+];
+
+function abrirAfinador(){
+  el('tuner').classList.add('active');
+  dibujarAguja(0,false);
+}
+
+function cerrarAfinador(){
+  detenerMicrofono();
+  el('tuner').classList.remove('active');
+}
+
+function vistaAfinador(vista){
+  tunerView=vista;
+
+  el('tunerDial').classList.toggle(
+    'hidden',vista!=='needle'
+  );
+
+  el('barview').classList.toggle(
+    'hidden',vista!=='bar'
+  );
+
+  el('needlebtn').style.background=
+    vista==='needle'?'#21864d':'#287fbb';
+
+  el('barbtn').style.background=
+    vista==='bar'?'#21864d':'#287fbb';
+
+  dibujarAguja(lastCents,true);
+}
+
+async function activarMicrofono(){
+  if(micRunning)return;
+
+  if(!navigator.mediaDevices||
+     !navigator.mediaDevices.getUserMedia){
+    el('tunerstatus').textContent=
+      'El micrófono necesita permiso y una conexión segura (HTTPS).';
+    return;
+  }
+
+  try{
+    micStream=await navigator.mediaDevices.getUserMedia({
+      audio:{
+        echoCancellation:false,
+        noiseSuppression:false,
+        autoGainControl:false
+      }
+    });
+
+    var a=audioReady();
+
+    if(!a){
+      throw new Error('Audio no disponible');
+    }
+
+    micSource=a.createMediaStreamSource(micStream);
+    micAnalyser=a.createAnalyser();
+
+    micAnalyser.fftSize=4096;
+    micAnalyser.smoothingTimeConstant=0;
+
+    micSource.connect(micAnalyser);
+
+    micBuffer=new Float32Array(
+      micAnalyser.fftSize
+    );
+
+    micRunning=true;
+
+    el('tunerstatus').textContent=
+      'Micrófono activo. Toca una nota mantenida.';
+
+    analizarAfinacion();
+
+  }catch(e){
+    el('tunerstatus').textContent=
+      'No se pudo activar: '+e.message;
+    detenerMicrofono();
+  }
+}
+
+function detenerMicrofono(){
+  micRunning=false;
+
+  if(micFrame){
+    cancelAnimationFrame(micFrame);
+    micFrame=0;
+  }
+
+  if(micSource){
+    try{micSource.disconnect();}catch(e){}
+    micSource=null;
+  }
+
+  if(micAnalyser){
+    try{micAnalyser.disconnect();}catch(e){}
+    micAnalyser=null;
+  }
+
+  if(micStream){
+    micStream.getTracks().forEach(function(t){
+      t.stop();
+    });
+    micStream=null;
+  }
+
+  el('tunerstatus').textContent=
+    'Micrófono desactivado.';
+}
+
+function detectarFrecuencia(buffer,sampleRate){
+  var size=buffer.length;
+  var rms=0;
+
+  for(var i=0;i<size;i++){
+    rms+=buffer[i]*buffer[i];
+  }
+
+  rms=Math.sqrt(rms/size);
+
+  if(rms<0.012)return -1;
+
+  var inicio=0;
+  var fin=size-1;
+  var limite=0.15;
+
+  for(var i=0;i<size/2;i++){
+    if(Math.abs(buffer[i])<limite){
+      inicio=i;
+      break;
+    }
+  }
+
+  for(var i=1;i<size/2;i++){
+    if(Math.abs(buffer[size-i])<limite){
+      fin=size-i;
+      break;
+    }
+  }
+
+  var datos=buffer.slice(inicio,fin);
+  var n=datos.length;
+
+  if(n<100)return -1;
+
+  var minLag=Math.floor(sampleRate/1200);
+  var maxLag=Math.min(
+    Math.floor(sampleRate/65),
+    Math.floor(n/2)
+  );
+
+  var mejorLag=-1;
+  var mejorCorrelacion=0;
+
+  for(var lag=minLag;lag<=maxLag;lag++){
+    var diferencia=0;
+    var energia=0;
+
+    for(var j=0;j<n-lag;j++){
+      var a=datos[j];
+      var b=datos[j+lag];
+
+      diferencia+=(a-b)*(a-b);
+      energia+=a*a+b*b;
+    }
+
+    if(energia===0)continue;
+
+    var correlacion=1-diferencia/energia;
+
+    if(correlacion>mejorCorrelacion){
+      mejorCorrelacion=correlacion;
+      mejorLag=lag;
+    }
+  }
+
+  if(mejorLag<0||mejorCorrelacion<0.65){
+    return -1;
+  }
+
+  return sampleRate/mejorLag;
+}
+
+function analizarAfinacion(){
+  if(!micRunning)return;
+
+  micAnalyser.getFloatTimeDomainData(micBuffer);
+
+  var frecuencia=detectarFrecuencia(
+    micBuffer,
+    audio.sampleRate
+  );
+
+  if(frecuencia>0){
+    mostrarAfinacion(frecuencia);
+  }else{
+    el('tunerhz').textContent=
+      'Esperando una nota estable...';
+  }
+
+  micFrame=requestAnimationFrame(
+    analizarAfinacion
+  );
+}
+
+function mostrarAfinacion(hz){
+  var referencia=+el('reference').value;
+
+  var midiReal=
+    69+12*Math.log2(hz/referencia);
+
+  var midiAfinado=Math.round(midiReal);
+
+  var cents=
+    (midiReal-midiAfinado)*100;
+
+  var transposicion=+el('transpose').value;
+  var midiEscrito=midiAfinado+transposicion;
+
+  var indice=((midiEscrito%12)+12)%12;
+  var octava=Math.floor(midiEscrito/12)-1;
+
+  var nombre=noteNames[indice]+octava;
+
+  el('tunernote').textContent=nombre;
+
+  el('tunerhz').textContent=
+    hz.toFixed(1)+' Hz';
+
+  var valor=Math.round(cents);
+
+  el('tunercents').textContent=
+    (valor>0?'+':'')+valor+' cents';
+
+  var color=
+    Math.abs(cents)<5?'#29cf7b':
+    Math.abs(cents)<15?'#facc15':
+    '#f16c62';
+
+  el('tunernote').style.color=color;
+
+  el('tunerneedle').style.left=
+    Math.max(0,Math.min(100,cents+50))+'%';
+
+  lastCents=cents;
+  dibujarAguja(cents,true);
+
+  el('tunerstatus').textContent=
+    Math.abs(cents)<5?
+    '✓ Nota afinada':
+    cents<0?
+    'La nota está baja. Sube la afinación.':
+    'La nota está alta. Baja la afinación.';
+}
+
+function dibujarAguja(cents,activo){
+  var canvas=el('tunerDial');
+  var c=canvas.getContext('2d');
+
+  var w=canvas.width;
+  var h=canvas.height;
+  var cx=w/2;
+  var cy=195;
+  var radio=165;
+
+  c.clearRect(0,0,w,h);
+
+  c.fillStyle='#19283c';
+  c.fillRect(0,0,w,h);
+
+  c.lineWidth=13;
+  c.lineCap='round';
+
+  c.beginPath();
+  c.strokeStyle='#c95449';
+  c.arc(cx,cy,radio,
+    Math.PI*1.12,Math.PI*1.36);
+  c.stroke();
+
+  c.beginPath();
+  c.strokeStyle='#e7b648';
+  c.arc(cx,cy,radio,
+    Math.PI*1.36,Math.PI*1.46);
+  c.stroke();
+
+  c.beginPath();
+  c.strokeStyle='#32b978';
+  c.arc(cx,cy,radio,
+    Math.PI*1.46,Math.PI*1.54);
+  c.stroke();
+
+  c.beginPath();
+  c.strokeStyle='#e7b648';
+  c.arc(cx,cy,radio,
+    Math.PI*1.54,Math.PI*1.64);
+  c.stroke();
+
+  c.beginPath();
+  c.strokeStyle='#c95449';
+  c.arc(cx,cy,radio,
+    Math.PI*1.64,Math.PI*1.88);
+  c.stroke();
+
+  for(var i=-50;i<=50;i+=10){
+    var ang=Math.PI*1.12+
+      (i+50)/100*Math.PI*.76;
+
+    var x1=cx+Math.cos(ang)*139;
+    var y1=cy+Math.sin(ang)*139;
+    var x2=cx+Math.cos(ang)*151;
+    var y2=cy+Math.sin(ang)*151;
+
+    c.strokeStyle='#fff';
+    c.lineWidth=2;
+    c.beginPath();
+    c.moveTo(x1,y1);
+    c.lineTo(x2,y2);
+    c.stroke();
+  }
+
+  var angulo=Math.PI*1.12+
+    (Math.max(-50,Math.min(50,cents))+50)/
+    100*Math.PI*.76;
+
+  var nx=cx+Math.cos(angulo)*132;
+  var ny=cy+Math.sin(angulo)*132;
+
+  c.strokeStyle=activo?'#ffffff':'#708399';
+  c.lineWidth=4;
+  c.beginPath();
+  c.moveTo(cx,cy);
+  c.lineTo(nx,ny);
+  c.stroke();
+
+  c.fillStyle='#facc15';
+  c.beginPath();
+  c.arc(cx,cy,9,0,Math.PI*2);
+  c.fill();
+
+  c.fillStyle='#c8d8e9';
+  c.font='17px Arial';
+  c.textAlign='center';
+  c.fillText('GRAVE',90,205);
+  c.fillText('AFINADO',cx,35);
+  c.fillText('AGUDO',390,205);
+  c.textAlign='left';
+  }
+  // EDITOR DE PARTITURAS
+
+var scoreNotes=[];
+var scoreHistory=[];
+var scoreStaffs=1;
+var scorePlaying=false;
+var scoreTimers=[];
+var scoreAudioNodes=[];
+var scoreSelectedMidi=60;
+
+var scoreCanvas=el('score');
+var scoreCtx=scoreCanvas.getContext('2d');
+
+function abrirEditor(){
+  el('editor').classList.add('active');
+  dibujarPartitura();
+  crearTeclado();
+}
+
+function cerrarEditor(){
+  detenerPartitura();
+  el('editor').classList.remove('active');
+}
+
+function guardarHistorial(){
+  scoreHistory.push(JSON.stringify({
+    notes:scoreNotes,
+    staffs:scoreStaffs
+  }));
+
+  if(scoreHistory.length>50){
+    scoreHistory.shift();
+  }
+}
+
+function nuevaPartitura(){
+  if(!confirm('¿Crear una partitura nueva?'))return;
+
+  detenerPartitura();
+  scoreNotes=[];
+  scoreHistory=[];
+  scoreStaffs=1;
+  el('scoretitle').value='Mi composición';
+
+  dibujarPartitura();
+  actualizarEstadoEditor('Partitura nueva');
+}
+
+function deshacerNota(){
+  if(!scoreHistory.length)return;
+
+  var anterior=JSON.parse(scoreHistory.pop());
+  scoreNotes=anterior.notes;
+  scoreStaffs=anterior.staffs;
+
+  dibujarPartitura();
+  actualizarEstadoEditor('Último cambio deshecho');
+}
+
+function borrarNota(){
+  if(!scoreNotes.length)return;
+
+  guardarHistorial();
+  scoreNotes.pop();
+
+  dibujarPartitura();
+  actualizarEstadoEditor('Última nota eliminada');
+}
+
+function actualizarEstadoEditor(texto){
+  el('editorstatus').textContent=
+    texto+' · '+scoreNotes.length+' elementos';
+}
+
+function duracionElegida(){
+  return Number(el('scoreduration').value);
+}
+
+function nombreNota(midi){
+  var nombres=[
+    'Do','Do♯','Re','Re♯','Mi','Fa',
+    'Fa♯','Sol','Sol♯','La','La♯','Si'
+  ];
+
+  return nombres[
+    ((midi%12)+12)%12
+  ]+(Math.floor(midi/12)-1);
+}
+
+function frecuenciaMidi(midi){
+  return 440*Math.pow(2,(midi-69)/12);
+}
+
+function agregarNotaMidi(midi){
+  guardarHistorial();
+
+  scoreNotes.push({
+    type:'note',
+    midi:midi,
+    duration:duracionElegida(),
+    accidental:Number(
+      el('scoreaccidental').value
+    )
+  });
+
+  scoreSelectedMidi=midi;
+
+  dibujarPartitura();
+  actualizarEstadoEditor(
+    'Añadida '+nombreNota(midi)
+  );
+}
+
+function insertarSilencio(){
+  guardarHistorial();
+
+  scoreNotes.push({
+    type:'rest',
+    duration:duracionElegida()
+  });
+
+  dibujarPartitura();
+  actualizarEstadoEditor('Silencio añadido');
+}
+
+function agregarCompas(){
+  guardarHistorial();
+
+  scoreNotes.push({
+    type:'bar'
+  });
+
+  dibujarPartitura();
+  actualizarEstadoEditor('Barra de compás añadida');
+}
+
+function agregarPentagrama(){
+  guardarHistorial();
+  scoreStaffs++;
+
+  dibujarPartitura();
+  actualizarEstadoEditor('Pentagrama añadido');
+}
+
+function posicionPentagrama(midi,clave){
+  var base=clave==='bass'?43:64;
+  var notasNaturales=[0,2,4,5,7,9,11];
+
+  function grado(m){
+    var octava=Math.floor(m/12);
+    var tono=((m%12)+12)%12;
+    var mejor=0;
+    var distancia=100;
+
+    for(var i=0;i<7;i++){
+      var d=Math.abs(tono-notasNaturales[i]);
+
+      if(d<distancia){
+        distancia=d;
+        mejor=i;
+      }
+    }
+
+    return octava*7+mejor;
+  }
+
+  return grado(midi)-grado(base);
+}
+
+function midiDesdePosicion(pasos,clave){
+  var base=clave==='bass'?43:64;
+
+  var naturales=[
+    0,2,4,5,7,9,11
+  ];
+
+  var baseOctava=Math.floor(base/12);
+  var baseTono=base%12;
+
+  var indiceBase=naturales.indexOf(baseTono);
+  var grado=baseOctava*7+indiceBase+pasos;
+
+  var octava=Math.floor(grado/7);
+  var indice=((grado%7)+7)%7;
+
+  return octava*12+naturales[indice];
+}
+
+function dibujarPartitura(){
+  var c=scoreCtx;
+  var w=scoreCanvas.width;
+
+  var filas=Math.max(
+    scoreStaffs,
+    Math.ceil((scoreNotes.length+1)/12)
+  );
+
+  var alto=Math.max(520,filas*160+100);
+
+  scoreCanvas.height=alto;
+
+  c.fillStyle='#fff';
+  c.fillRect(0,0,w,alto);
+
+  c.fillStyle='#151515';
+  c.font='bold 24px Arial';
+  c.textAlign='center';
+
+  c.fillText(
+    el('scoretitle').value||'Mi composición',
+    w/2,36
+  );
+
+  c.textAlign='left';
+
+  var clave=el('scoreclef').value;
+  var compas=el('scoremeter').value;
+
+  for(var fila=0;fila<filas;fila++){
+    var y=100+fila*160;
+
+    c.strokeStyle='#222';
+    c.lineWidth=1.5;
+
+    for(var linea=0;linea<5;linea++){
+      c.beginPath();
+      c.moveTo(55,y+linea*12);
+      c.lineTo(810,y+linea*12);
+      c.stroke();
+    }
+
+    c.fillStyle='#111';
+    c.font='47px serif';
+    c.fillText(
+      clave==='bass'?'𝄢':'𝄞',
+      60,y+44
+    );
+
+    c.font='bold 19px Arial';
+    c.fillText(compas,108,y+22);
+
+    var elementos=scoreNotes.slice(
+      fila*12,(fila+1)*12
+    );
+
+    elementos.forEach(function(n,i){
+      var x=170+i*52;
+
+      if(n.type==='bar'){
+        c.beginPath();
+        c.moveTo(x,y);
+        c.lineTo(x,y+48);
+        c.stroke();
+        return;
+      }
+
+      if(n.type==='rest'){
+        c.font='30px serif';
+        c.fillText('𝄽',x-8,y+30);
+        return;
+      }
+
+      var paso=posicionPentagrama(
+        n.midi,clave
+      );
+
+      var ny=y+48-paso*6;
+
+      c.save();
+      c.translate(x,ny);
+      c.rotate(-.25);
+
+      c.fillStyle='#111';
+      c.beginPath();
+      c.ellipse(
+        0,0,9,6,
+        0,0,Math.PI*2
+      );
+
+      if(n.duration>=2){
+        c.stroke();
+      }else{
+        c.fill();
+      }
+
+      c.restore();
+
+      if(n.duration<4){
+        c.beginPath();
+        c.moveTo(x+8,ny);
+        c.lineTo(x+8,ny-34);
+        c.stroke();
+
+        if(n.duration<=.5){
+          c.beginPath();
+          c.moveTo(x+8,ny-34);
+          c.quadraticCurveTo(
+            x+27,ny-22,
+            x+19,ny-8
+          );
+          c.stroke();
+        }
+      }
+
+      if(n.accidental===1){
+        c.font='22px Arial';
+        c.fillText('♯',x-25,ny+6);
+      }
+
+      if(n.accidental===-1){
+        c.font='22px Arial';
+        c.fillText('♭',x-25,ny+6);
+      }
+
+      if(paso<0||paso>8){
+        c.beginPath();
+        c.moveTo(x-13,ny);
+        c.lineTo(x+13,ny);
+        c.stroke();
+      }
+    });
+  }
+}
+
+scoreCanvas.addEventListener(
+  'click',function(e){
+    var rect=scoreCanvas.getBoundingClientRect();
+
+    var x=(e.clientX-rect.left)*
+      scoreCanvas.width/rect.width;
+
+    var y=(e.clientY-rect.top)*
+      scoreCanvas.height/rect.height;
+
+    var fila=Math.max(
+      0,Math.floor((y-70)/160)
+    );
+
+    var inicio=100+fila*160;
+
+    var pasos=Math.round(
+      (inicio+48-y)/6
+    );
+
+    var midi=midiDesdePosicion(
+      pasos,
+      el('scoreclef').value
+    );
+
+    midi+=Number(
+      el('scoreaccidental').value
+    );
+
+    if(midi>=21&&midi<=108){
+      agregarNotaMidi(midi);
+      tocarNota(midi,.35);
+    }
+  }
+);
+
+el('scoretitle').addEventListener(
+  'input',dibujarPartitura
+);
+
+// TECLADO MUSICAL
+
+function crearTeclado(){
+  var cont=el('keyboard');
+  cont.innerHTML='';
+
+  for(var midi=48;midi<=84;midi++){
+    var nota=midi%12;
+    var negra=[1,3,6,8,10].includes(nota);
+
+    var tecla=document.createElement('button');
+
+    tecla.className=
+      'key'+(negra?' black':'');
+
+    tecla.textContent=
+      negra?'':nombreNota(midi);
+
+    tecla.dataset.midi=midi;
+
+    tecla.onclick=function(){
+      var valor=Number(this.dataset.midi);
+
+      tocarNota(valor,.4);
+      agregarNotaMidi(valor);
+    };
+
+    cont.appendChild(tecla);
+  }
+          }
+  // REPRODUCCIÓN DE PARTITURAS
+
+function tocarNota(midi,duracion){
+  try{
+    var a=audioReady();
+    if(!a)return;
+
+    var oscilador=a.createOscillator();
+    var ganancia=a.createGain();
+    var tiempo=a.currentTime;
+
+    oscilador.type='triangle';
+    oscilador.frequency.value=frecuenciaMidi(midi);
+
+    ganancia.gain.setValueAtTime(.0001,tiempo);
+    ganancia.gain.exponentialRampToValueAtTime(
+      .17,tiempo+.025
+    );
+    ganancia.gain.exponentialRampToValueAtTime(
+      .0001,tiempo+duracion
+    );
+
+    oscilador.connect(ganancia);
+    ganancia.connect(a.destination);
+
+    oscilador.start(tiempo);
+    oscilador.stop(tiempo+duracion+.02);
+
+    scoreAudioNodes.push(oscilador);
+  }catch(e){
+    actualizarEstadoEditor(
+      'Error de sonido: '+e.message
+    );
+  }
+}
+
+function reproducirPartitura(){
+  detenerPartitura();
+
+  if(!scoreNotes.length){
+    actualizarEstadoEditor(
+      'Primero escribe algunas notas'
+    );
+    return;
+  }
+
+  audioReady();
+  scorePlaying=true;
+
+  var tiempo=0;
+  var segundosPorPulso=60/bpm();
+
+  scoreNotes.forEach(function(n){
+    if(n.type==='bar')return;
+
+    var duracion=
+      n.duration*segundosPorPulso;
+
+    if(n.type==='note'){
+      var timer=setTimeout(function(){
+        if(scorePlaying){
+          tocarNota(
+            n.midi,
+            Math.max(.08,duracion*.9)
+          );
+        }
+      },tiempo*1000);
+
+      scoreTimers.push(timer);
+    }
+
+    tiempo+=duracion;
+  });
+
+  scoreTimers.push(setTimeout(function(){
+    scorePlaying=false;
+    actualizarEstadoEditor(
+      'Reproducción terminada'
+    );
+  },tiempo*1000+100));
+
+  actualizarEstadoEditor(
+    'Reproduciendo partitura'
+  );
+}
+
+function detenerPartitura(){
+  scorePlaying=false;
+
+  scoreTimers.forEach(function(t){
+    clearTimeout(t);
+  });
+
+  scoreTimers=[];
+
+  scoreAudioNodes.forEach(function(n){
+    try{n.stop();}catch(e){}
+  });
+
+  scoreAudioNodes=[];
+}
+
+// GUARDAR Y ABRIR PROYECTOS
+
+function guardarProyecto(){
+  var proyecto={
+    version:'6.1',
+    title:el('scoretitle').value,
+    clef:el('scoreclef').value,
+    meter:el('scoremeter').value,
+    staffs:scoreStaffs,
+    notes:scoreNotes
+  };
+
+  var texto=JSON.stringify(proyecto,null,2);
+
+  var blob=new Blob(
+    [texto],
+    {type:'application/json'}
+  );
+
+  descargarArchivo(
+    blob,'mi_partitura.json'
+  );
+
+  actualizarEstadoEditor(
+    'Proyecto guardado'
+  );
+}
+
+function cargarProyecto(){
+  var input=document.createElement('input');
+  input.type='file';
+  input.accept='.json,application/json';
+
+  input.onchange=async function(){
+    var archivo=input.files[0];
+    if(!archivo)return;
+
+    try{
+      var texto=await archivo.text();
+      var proyecto=JSON.parse(texto);
+
+      if(!Array.isArray(proyecto.notes)){
+        throw new Error(
+          'Archivo de partitura no válido'
+        );
+      }
+
+      detenerPartitura();
+
+      scoreNotes=proyecto.notes;
+      scoreStaffs=proyecto.staffs||1;
+      scoreHistory=[];
+
+      el('scoretitle').value=
+        proyecto.title||'Mi composición';
+
+      el('scoreclef').value=
+        proyecto.clef||'treble';
+
+      el('scoremeter').value=
+        proyecto.meter||'4/4';
+
+      dibujarPartitura();
+
+      actualizarEstadoEditor(
+        'Proyecto abierto'
+      );
+    }catch(e){
+      alert(
+        'No se pudo abrir: '+e.message
+      );
+    }
+  };
+
+  input.click();
+}
+
+function descargarArchivo(blob,nombre){
+  var url=URL.createObjectURL(blob);
+  var enlace=document.createElement('a');
+
+  enlace.href=url;
+  enlace.download=nombre;
+
+  document.body.appendChild(enlace);
+  enlace.click();
+  enlace.remove();
+
+  setTimeout(function(){
+    URL.revokeObjectURL(url);
+  },3000);
+}
+
+// EXPORTAR PARTITURA A PDF
+
+function exportarPartitura(){
+  try{
+    dibujarPartitura();
+
+    if(!window.jspdf){
+      alert(
+        'No está disponible la biblioteca PDF. '+
+        'Comprueba la conexión a Internet.'
+      );
+      return;
+    }
+
+    var jsPDF=window.jspdf.jsPDF;
+
+    var doc=new jsPDF({
+      orientation:'portrait',
+      unit:'mm',
+      format:'a4'
+    });
+
+    var imagen=scoreCanvas.toDataURL(
+      'image/png'
+    );
+
+    var ancho=190;
+    var alto=ancho*
+      scoreCanvas.height/scoreCanvas.width;
+
+    if(alto<=277){
+      doc.addImage(
+        imagen,'PNG',10,10,ancho,alto
+      );
+    }else{
+      var altoPagina=277;
+      var paginas=Math.ceil(
+        alto/altoPagina
+      );
+
+      for(var i=0;i<paginas;i++){
+        if(i>0)doc.addPage();
+
+        var recorte=document.createElement(
+          'canvas'
+        );
+
+        var inicio=Math.floor(
+          i*altoPagina/ancho*
+          scoreCanvas.width
+        );
+
+        var altura=Math.min(
+          scoreCanvas.height-inicio,
+          Math.ceil(
+            altoPagina/ancho*
+            scoreCanvas.width
+          )
+        );
+
+        recorte.width=scoreCanvas.width;
+        recorte.height=altura;
+
+        recorte.getContext('2d').drawImage(
+          scoreCanvas,
+          0,inicio,
+          scoreCanvas.width,altura,
+          0,0,
+          scoreCanvas.width,altura
+        );
+
+        var img=recorte.toDataURL(
+          'image/png'
+        );
+
+        doc.addImage(
+          img,'PNG',
+          10,10,
+          ancho,
+          ancho*altura/scoreCanvas.width
+        );
+      }
+    }
+
+    doc.save('mi_partitura.pdf');
+
+    actualizarEstadoEditor(
+      'PDF exportado'
+    );
+
+  }catch(e){
+    alert(
+      'Error al exportar: '+e.message
+    );
+  }
+}
+// MODO ESTUDIO 6.2
+
+var estudioActivo=false;
+var estudioPausa=false;
+var estudioIndice=0;
+var estudioTiempoRestante=0;
+var estudioTimer=null;
+var estudioInicio=0;
+var estudioDuracion=0;
+var estudioNotas=[];
+var estudioNodo=null;
+
+function estudioPreparar(){
+  estudioNotas=scoreNotes.filter(function(n){
+    return n.type==='note'||n.type==='rest';
+  });
+}
+
+function estudioVelocidad(){
+  return Number(el('studySpeed').value)||1;
+}
+
+function estudioIniciar(){
+  if(estudioActivo&&!estudioPausa)return;
+
+  if(!estudioPausa){
+    estudioPreparar();
+    estudioIndice=0;
+    estudioTiempoRestante=0;
+  }
+
+  if(!estudioNotas.length){
+    el('studyPosition').textContent=
+      'Primero escribe algunas notas.';
+    return;
+  }
+
+  detenerPartitura();
+  audioReady();
+
+  estudioActivo=true;
+  estudioPausa=false;
+
+  estudioSiguiente();
+}
+
+function estudioSiguiente(){
+  if(!estudioActivo||estudioPausa)return;
+
+  if(estudioIndice>=estudioNotas.length){
+    estudioDetener();
+    el('studyPosition').textContent=
+      'Reproducción terminada';
+    return;
+  }
+
+  var nota=estudioNotas[estudioIndice];
+  var duracion=estudioTiempoRestante||
+    nota.duration*60/bpm()/estudioVelocidad();
+
+  estudioTiempoRestante=0;
+  estudioDuracion=duracion;
+  estudioInicio=performance.now();
+
+  if(nota.type==='note'){
+    estudioTocar(nota.midi,duracion);
+  }
+
+  estudioResaltar();
+
+  el('studyPosition').textContent=
+    'Nota '+(estudioIndice+1)+
+    ' de '+estudioNotas.length+
+    (nota.type==='note'?
+      ' · '+nombreNota(nota.midi):
+      ' · Silencio');
+
+  el('studyFill').style.width=
+    (estudioIndice/estudioNotas.length*100)+'%';
+
+  estudioTimer=setTimeout(function(){
+    estudioIndice++;
+    estudioSiguiente();
+  },duracion*1000);
+}
+
+function estudioTocar(midi,duracion){
+  try{
+    var a=audioReady();
+    if(!a)return;
+
+    var osc=a.createOscillator();
+    var gain=a.createGain();
+    var t=a.currentTime;
+
+    osc.type='triangle';
+    osc.frequency.value=frecuenciaMidi(midi);
+
+    gain.gain.setValueAtTime(.0001,t);
+    gain.gain.linearRampToValueAtTime(.16,t+.03);
+    gain.gain.setValueAtTime(
+      .16,t+Math.max(.03,duracion-.07)
+    );
+    gain.gain.linearRampToValueAtTime(
+      .0001,t+duracion
+    );
+
+    osc.connect(gain);
+    gain.connect(a.destination);
+
+    osc.start(t);
+    osc.stop(t+duracion+.02);
+
+    estudioNodo=osc;
+  }catch(e){
+    el('studyPosition').textContent=e.message;
+  }
+}
+
+function estudioPausar(){
+  if(!estudioActivo||estudioPausa)return;
+
+  clearTimeout(estudioTimer);
+
+  var transcurrido=
+    (performance.now()-estudioInicio)/1000;
+
+  estudioTiempoRestante=Math.max(
+    .05,estudioDuracion-transcurrido
+  );
+
+  estudioPausa=true;
+
+  if(estudioNodo){
+    try{estudioNodo.stop();}catch(e){}
+    estudioNodo=null;
+  }
+
+  el('studyPosition').textContent='En pausa';
+}
+
+function estudioDetener(){
+  clearTimeout(estudioTimer);
+
+  if(estudioNodo){
+    try{estudioNodo.stop();}catch(e){}
+    estudioNodo=null;
+  }
+
+  estudioActivo=false;
+  estudioPausa=false;
+  estudioIndice=0;
+  estudioTiempoRestante=0;
+
+  el('studyFill').style.width='0%';
+  el('studyPosition').textContent=
+    'Preparado para reproducir';
+
+  dibujarPartitura();
+}
+
+function estudioResaltar(){
+  dibujarPartitura();
+
+  var notasVistas=0;
+  var indiceOriginal=-1;
+
+  for(var i=0;i<scoreNotes.length;i++){
+    if(scoreNotes[i].type==='note'||
+       scoreNotes[i].type==='rest'){
+      if(notasVistas===estudioIndice){
+        indiceOriginal=i;
+        break;
+      }
+      notasVistas++;
+    }
+  }
+
+  if(indiceOriginal<0)return;
+
+  var fila=Math.floor(indiceOriginal/12);
+  var columna=indiceOriginal%12;
+
+  var x=170+columna*52;
+  var y=100+fila*160;
+
+  scoreCtx.fillStyle='rgba(250,204,21,.30)';
+  scoreCtx.fillRect(x-19,y-32,40,115);
+
+  var nota=scoreNotes[indiceOriginal];
+
+  if(nota.type==='note'){
+    var paso=posicionPentagrama(
+      nota.midi,el('scoreclef').value
+    );
+
+    var ny=y+48-paso*6;
+
+    scoreCtx.fillStyle='#f59e0b';
+    scoreCtx.beginPath();
+    scoreCtx.ellipse(
+      x,ny,10,7,-.25,0,Math.PI*2
+    );
+    scoreCtx.fill();
+  }
+  }
+// INICIALIZACIÓN
+
+actualizarTempo();
+dibujarPartitura();
+dibujarAguja(0,false);
+draw();
+requestAnimationFrame(loop);
+
+mensaje('Director Virtual 6.1 preparado');
+
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+</body>
+</html>
